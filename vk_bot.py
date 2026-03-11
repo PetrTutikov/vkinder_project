@@ -10,16 +10,12 @@ def get_user_info(vk_session, user_id):
             'fields': 'bdate, sex, city'
         })
         user = res[0]
-
         city_id = user.get('city', {}).get('id')
-
-        # Считаем возраст
         age = None
-        bdate = user.get('bdate', '')
-        if len(bdate.split('.')) == 3:
-            birth_year = int(bdate.split('.')[2])
+        birth_date = user.get('bdate', '')
+        if len(birth_date.split('.')) == 3:
+            birth_year = int(birth_date.split('.')[2])
             age = datetime.now().year - birth_year
-
         return {
             'id': user['id'],
             'first_name': user.get('first_name'),
@@ -34,22 +30,23 @@ def get_user_info(vk_session, user_id):
 
 
 def search_users(vk_user_session, city_id, age, sex):
-    """Поиск людей по городу, возрасту и полу"""
-    search_sex = 1 if sex == 2 else 2  # ищем противоположный пол
-
+    """Поиск людей в диапазоне +-3 года."""
+    search_sex = 1 if sex == 2 else 2
+    age_from = age - 3
+    age_to = age + 3
     try:
         res = vk_user_session.method('users.search', {
-            'count': 50,
+            'count': 100,
             'city': city_id,
             'sex': search_sex,
-            'age_from': age,
-            'age_to': age,
-            'has_photo': 1
+            'age_from': age_from,
+            'age_to': age_to,
+            'has_photo': 1,
+            'fields': 'is_closed'
         })
-
         users = []
         for item in res.get('items', []):
-            if not item.get('is_closed'):  # только открытые профили
+            if not item.get('is_closed'):
                 users.append({
                     'id': item['id'],
                     'first_name': item['first_name'],
@@ -63,16 +60,17 @@ def search_users(vk_user_session, city_id, age, sex):
 
 
 def get_top_photos(vk_user_session, user_id):
-    """Получаем 3 популярных фото по лайкам"""
+    """Топ-3 фото. Возвращает список или пустой список, если фото < 3."""
     try:
         res = vk_user_session.method('photos.get', {
             'owner_id': user_id,
             'album_id': 'profile',
             'extended': 1
         })
-        if res.get('items'):
+        items = res.get('items', [])
+        if len(items) >= 3:
             # Сортируем по лайкам
-            sorted_p = sorted(res['items'], key=lambda x: x['likes']['count'], reverse=True)
+            sorted_p = sorted(items, key=lambda x: x['likes']['count'], reverse=True)
             return [f"photo{p['owner_id']}_{p['id']}" for p in sorted_p[:3]]
     except Exception as e:
         print(f"Ошибка фото: {e}")
@@ -80,7 +78,8 @@ def get_top_photos(vk_user_session, user_id):
 
 
 def create_main_keyboard():
-    kb = VkKeyboard(one_time=False)
+    """Инлайн-клавиатура"""
+    kb = VkKeyboard(inline=True)
     kb.add_button('Дальше ➡️', color=VkKeyboardColor.PRIMARY)
     kb.add_button('❤️ В избранное', color=VkKeyboardColor.POSITIVE)
     kb.add_line()
@@ -89,6 +88,7 @@ def create_main_keyboard():
 
 
 def create_start_keyboard():
+    """Стартовая клавиатура (обычная, под полем ввода)."""
     kb = VkKeyboard(one_time=True)
     kb.add_button('Начать поиск', color=VkKeyboardColor.POSITIVE)
     return kb
