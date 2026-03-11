@@ -55,5 +55,7 @@ def get_favorites_text():
 
     res = "Ваш список избранных:\n"
     for i, user in enumerate(favorites, 1):
-        res += f"{i}. {user['first_name']} {user['last_name']} ({user['profile_link']})\n"
+        line = f"{i}. {user['first_name']} {user['last_name']} " \
+            f"({user['profile_link']})\n"
+        res += line
     return res
